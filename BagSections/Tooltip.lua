@@ -3,6 +3,8 @@
 --   * while Shift is held, how many of that item each character has in their bags and
 --     bank, from the copies Alts.lua saves. Works for any item tooltip, including the
 --     reagents and results in profession windows.
+-- And the tooltip of the gold at the bottom of the bags: the total gold of your characters
+-- on this ruleset, and each character's gold while Shift is held.
 
 local _, ns = ...
 
@@ -117,10 +119,46 @@ local function OnItemTooltip(tooltip, data)
 	end
 end
 
+-- The gold the tooltip is showing for, while the mouse is over it.
+local goldOwner
+
+function Tooltip.ShowGold(owner)
+	local L = ns.L
+	goldOwner = owner
+	local ruleset = ns.Alts.PlayerRuleset()
+	local list, total = ns.Alts.RulesetGold(ns.db and ns.db.characters, ns.Alts.PlayerKey(), ruleset, GetMoney())
+	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+	GameTooltip_SetTitle(GameTooltip, ruleset and ruleset ~= "" and L.GOLD_TITLE:format(ruleset) or L.GOLD_TITLE_UNKNOWN)
+	local details = IsShiftKeyDown() and #list > 1
+	if details then
+		for _, character in ipairs(list) do
+			GameTooltip:AddDoubleLine(ns.Alts.DisplayName(character.entry), GetMoneyString(character.money, true), 1, 1, 1, 1, 1, 1)
+		end
+	end
+	GameTooltip:AddDoubleLine(L.COUNT_TOTAL, GetMoneyString(total, true), 1, 0.82, 0, 1, 1, 1)
+	if #list <= 1 then
+		GameTooltip:AddLine(" ")
+		GameTooltip_AddNormalLine(GameTooltip, L.GOLD_ONLY_YOU)
+	elseif not details then
+		GameTooltip:AddLine(" ")
+		GameTooltip_AddInstructionLine(GameTooltip, L.GOLD_SHIFT_HINT)
+	end
+	GameTooltip:Show()
+end
+
+function Tooltip.HideGold()
+	goldOwner = nil
+	GameTooltip_Hide()
+end
+
 -- Pressing or letting go of Shift over an item that's already showing. Tooltips that can
 -- rebuild themselves (all of them on clients with tooltip data) are rebuilt, which adds or
 -- removes the counts; otherwise the counts are added to the one showing.
 local function OnShift(down)
+	if goldOwner and GameTooltip:IsShown() and GameTooltip:GetOwner() == goldOwner then
+		Tooltip.ShowGold(goldOwner)
+		return
+	end
 	if not (GameTooltip:IsShown() and lastItemID) then
 		return
 	end

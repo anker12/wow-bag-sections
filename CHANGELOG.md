@@ -6,6 +6,9 @@ section into CurseForge's changelog box when uploading.
 ## [Unreleased]
 
 ### Added
+- Hover your gold at the bottom of the bags to see the total gold of all your characters
+  on this ruleset. Hold Shift to see each character's gold. Characters are added after you
+  log in to each one once, and forgetting a character removes its gold too.
 - "Forget all other characters" clears the saved bags and bank of every character except
   the one you're on, for old or broken copies (e.g. after a ruleset was renamed). It's in
   Settings under Other characters, in the alt viewer's gear menu, and as `/bs alts reset`.

@@ -1495,6 +1495,31 @@ check(#lines == 0, "the setting turns counts off")
 BagSectionsDB.tooltipCounts = true
 _G._shiftDown = false
 ns.Frame.Show()
+-- Hovering the gold: the ruleset's total, and each character's gold with Shift.
+local moneyHover = rawget(mainFrame, "MoneyHover")
+check(moneyHover, "the bags' gold can be hovered")
+local tipOwner, title
+lines = {}
+_G.GameTooltip.SetOwner = function(_, owner) tipOwner = owner; lines = {} end
+_G.GameTooltip.GetOwner = function() return tipOwner end
+_G.GameTooltip.IsShown = function() return tipOwner ~= nil end
+local realSetTitle, realInstruction = _G.GameTooltip_SetTitle, _G.GameTooltip_AddInstructionLine
+_G.GameTooltip_SetTitle = function(_, text) title = text end
+_G.GameTooltip_AddInstructionLine = function(_, text) table.insert(lines, "hint:" .. text) end
+BagSectionsDB.characters["Far-Elsewhere"] = { name = "Far", realm = "Elsewhere", money = 99999 }
+moneyHover._scripts.OnEnter(moneyHover)
+check(title == "Gold on Hardcore", "titled with the ruleset: " .. tostring(title))
+check(lines[1] == "Total=24690", "the total of both characters here, not the other ruleset: " .. tostring(lines[1]))
+check(lines[3] == "hint:<Hold Shift for details>", "with a hint to hold Shift")
+_G._shiftDown = true
+shiftWatcher._scripts.OnEvent(shiftWatcher, "MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+check(#lines == 3 and lines[1]:find("Alt.-=12345$") and lines[2]:find("Toby.-=12345$") and lines[3] == "Total=24690",
+	"Shift lists each character, then the total: " .. table.concat(lines, " | "))
+_G._shiftDown = false
+moneyHover._scripts.OnLeave(moneyHover)
+tipOwner = nil
+_G.GameTooltip_SetTitle, _G.GameTooltip_AddInstructionLine = realSetTitle, realInstruction
+BagSectionsDB.characters["Far-Elsewhere"] = nil
 local altsButton = rawget(mainFrame, "AltsButton")
 check(altsButton, "the bags have a button for other characters")
 altsButton._scripts.OnClick(altsButton)

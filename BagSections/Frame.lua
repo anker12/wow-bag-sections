@@ -1265,6 +1265,14 @@ local function NewWindow(cfg)
 	local function CreateFooter()
 		main.Money = main.Chrome:CreateFontString(nil, "OVERLAY")
 		main.Money:SetFontObject(fonts.money)
+		-- Font strings can't be hovered, so a frame over the gold shows its tooltip.
+		if cfg.ShowMoneyTooltip then
+			main.MoneyHover = CreateFrame("Frame", nil, main.Chrome)
+			main.MoneyHover:SetAllPoints(main.Money)
+			main.MoneyHover:EnableMouse(true)
+			main.MoneyHover:SetScript("OnEnter", cfg.ShowMoneyTooltip)
+			main.MoneyHover:SetScript("OnLeave", cfg.HideMoneyTooltip or GameTooltip_Hide)
+		end
 		main.FreeSlots = main.Chrome:CreateFontString(nil, "OVERLAY")
 		main.FreeSlots:SetFontObject(fonts.slots)
 	end
@@ -1774,6 +1782,8 @@ ns.Frame = NewWindow({
 	closeOnEscape = function() return not ns.db.takeOverBags end,
 	Style = function(main) Shared.StyleWindow(main) end,
 	FooterRightText = function() return GetMoneyString(GetMoney(), true) end,
+	ShowMoneyTooltip = function(owner) ns.Tooltip.ShowGold(owner) end,
+	HideMoneyTooltip = function() ns.Tooltip.HideGold() end,
 	currencies = true,
 })
 for key, value in pairs(Shared) do

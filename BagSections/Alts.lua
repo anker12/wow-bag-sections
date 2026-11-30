@@ -138,6 +138,37 @@ function Alts.ForgetOthers(characters, keepKey)
 	return removed
 end
 
+-- The gold of every saved character on `ruleset`, for the gold tooltip: the current
+-- character first, with `currentMoney` (newer than its saved copy), then the others with
+-- the most gold first. Characters saved without gold are left out.
+-- Returns a list of { key, entry, money }, and the total.
+function Alts.RulesetGold(characters, currentKey, ruleset, currentMoney)
+	local list, total = {}, 0
+	local current = characters and currentKey and characters[currentKey]
+	if current then
+		local money = currentMoney or current.money or 0
+		table.insert(list, { key = currentKey, entry = current, money = money })
+		total = total + money
+	end
+	local others = {}
+	for key, entry in pairs(characters or {}) do
+		if key ~= currentKey and type(entry) == "table" and entry.realm == ruleset and type(entry.money) == "number" then
+			table.insert(others, { key = key, entry = entry, money = entry.money })
+			total = total + entry.money
+		end
+	end
+	table.sort(others, function(a, b)
+		if a.money ~= b.money then
+			return a.money > b.money
+		end
+		return (a.entry.name or a.key) < (b.entry.name or b.key)
+	end)
+	for _, other in ipairs(others) do
+		table.insert(list, other)
+	end
+	return list, total
+end
+
 -- Game-dependent part below.
 
 -- Worked out once, at login: while logging out the game can give a different ruleset name,
@@ -242,6 +273,12 @@ function Alts.ForgetAllOthers()
 	local removed = Alts.ForgetOthers(ns.db.characters, Alts.PlayerKey())
 	Alts.Save()
 	return removed
+end
+
+-- The ruleset this character is on, as it was at login.
+function Alts.PlayerRuleset()
+	Alts.PlayerKey()
+	return playerRuleset
 end
 
 -- "Name", or "Name (Ruleset)" for characters on another ruleset, in their class colour.
