@@ -233,8 +233,9 @@ Hold **Shift** while hovering any item, in your bags, the bank, a profession win
 in your bags and bank. Your other characters who have some are listed below you, one line
 each, with a total. Counts come from what BagSections remembers of each character (see
 Other characters), so an alt's bank shows what was there on their last visit. Pressing or
-letting go of Shift while the tooltip is up updates it. Settings → **Item counts on Shift**
-turns it off.
+letting go of Shift while the tooltip is up updates it. When another character has some of
+the item, the tooltip shows a green *<Hold Shift for other characters>* line as a reminder.
+Settings → **Item counts on Shift** turns both off.
 
 ### Rest position
 
