@@ -5,6 +5,8 @@ section into CurseForge's changelog box when uploading.
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-11-30
+
 ### Added
 - New option "Move Reagents, Ammo and Keyring freely" (off by default; in the gear menu and
   in Settings). When on, Reagents, Ammo and Keyring can be placed like your own sections
