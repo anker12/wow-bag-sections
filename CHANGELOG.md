@@ -5,6 +5,8 @@ section into CurseForge's changelog box when uploading.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-30
+
 ### Added
 - Hover your gold at the bottom of the bags to see the total gold of all your characters
   on this ruleset. Hold Shift to see each character's gold. Characters are added after you
