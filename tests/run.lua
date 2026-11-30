@@ -1026,6 +1026,31 @@ test("alts: forgetting all others keeps only you", function()
 	eq(ns.Alts.ForgetOthers(nil, "Me-A"), 0)
 end)
 
+test("alts: gold on a ruleset, you first, then most gold", function()
+	local characters = {
+		["Me-A"] = { name = "Me", realm = "A", money = 5 },
+		["Rich-A"] = { name = "Rich", realm = "A", money = 900 },
+		["Poor-A"] = { name = "Poor", realm = "A", money = 20 },
+		["Far-B"] = { name = "Far", realm = "B", money = 10000 },
+		["Old-A"] = { name = "Old", realm = "A" }, -- saved without gold
+	}
+	local list, total = ns.Alts.RulesetGold(characters, "Me-A", "A", 100)
+	eq(#list, 3, "only this ruleset, only characters with gold")
+	eq(list[1].key, "Me-A")
+	eq(list[1].money, 100, "your live gold, not the saved copy")
+	eq(list[2].key, "Rich-A")
+	eq(list[3].key, "Poor-A")
+	eq(total, 1020)
+	-- Forgetting all others leaves only your own gold.
+	ns.Alts.ForgetOthers(characters, "Me-A")
+	list, total = ns.Alts.RulesetGold(characters, "Me-A", "A", 100)
+	eq(#list, 1)
+	eq(total, 100)
+	list, total = ns.Alts.RulesetGold(nil, "Me-A", "A", 100)
+	eq(#list, 0)
+	eq(total, 0)
+end)
+
 local function Join(list) return table.concat(list, ",") end
 
 test("even columns: every column the row has is used", function()

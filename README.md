@@ -117,6 +117,13 @@ track one, open the Currency tab on your character window, click the currency an
 **Show on Backpack**. Hover a currency for its tooltip. If they don't all fit next to the
 gold, they move to their own line above it, and wrap onto more lines if needed.
 
+### Gold
+
+Hover your gold at the bottom of the bags to see the total gold of all your characters on
+this ruleset. Hold **Shift** to see each character's gold, you first, then the most gold
+first. Each character is added after you log in to it once (see Other characters), and
+forgetting a character also removes its gold.
+
 ### Layouts
 
 Switch layouts from the gear menu (Layout) or in Settings.
