@@ -131,18 +131,23 @@ function Menu.OpenSectionMenu(owner, group, window)
 			Changed()
 		end)
 		if not semicompact then
-			root:CreateButton(L.MOVE_UP, function()
-				Rules.MoveSection(db, section.id, -1)
-				Changed()
-			end)
-			root:CreateButton(L.MOVE_DOWN, function()
-				Rules.MoveSection(db, section.id, 1)
-				Changed()
-			end)
-			root:CreateButton(section.below and L.MOVE_ABOVE_REST or L.MOVE_BELOW_REST, function()
-				Rules.SetSectionBelow(db, section.id, not section.below)
-				Changed()
-			end)
+			if ns.db.movableBuiltins then
+				-- Reagents, Ammo and Keyring are in the order too.
+				Menu.AddOrderEntries(root, section.id, window)
+			else
+				root:CreateButton(L.MOVE_UP, function()
+					Rules.MoveSection(db, section.id, -1)
+					Changed()
+				end)
+				root:CreateButton(L.MOVE_DOWN, function()
+					Rules.MoveSection(db, section.id, 1)
+					Changed()
+				end)
+				root:CreateButton(section.below and L.MOVE_ABOVE_REST or L.MOVE_BELOW_REST, function()
+					Rules.SetSectionBelow(db, section.id, not section.below)
+					Changed()
+				end)
+			end
 		end
 		root:CreateButton(L.COLOUR, function() Menu.PickColour(section, window) end)
 		root:CreateDivider()
@@ -165,17 +170,47 @@ function Menu.AddMoveAllEntry(root, group, window)
 	end
 end
 
--- Right-click on the bags' Reagents header (the reagent bag, and reagents gathered from
--- the bags). It isn't a section, so there's only collapsing it and, at the bank, Move all.
-function Menu.OpenReagentMenu(owner, group, window)
+-- Move up, Move down and Move above/below Rest, with Reagents, Ammo and Keyring in the
+-- order (the "Move Reagents, Ammo and Keyring freely" setting; see Order.lua).
+function Menu.AddOrderEntries(root, key, window)
+	local db = window.GetDB()
+	local function Move(delta)
+		ns.Order.Move(db, key, delta, window.ShownKeys and window.ShownKeys())
+		Changed()
+	end
+	root:CreateButton(L.MOVE_UP, function() Move(-1) end)
+	root:CreateButton(L.MOVE_DOWN, function() Move(1) end)
+	local below = ns.Order.IsBelow(db, key)
+	root:CreateButton(below and L.MOVE_ABOVE_REST or L.MOVE_BELOW_REST, function()
+		ns.Order.SetBelow(db, key, not below)
+		Changed()
+	end)
+end
+
+local BUILTIN_TITLES = { reagent = "REAGENTS", bagreagent = "REAGENTS", ammo = "AMMO", keyring = "KEYRING" }
+
+-- Right-click on the bags' Reagents, Ammo or Keyring header. They aren't sections, so
+-- there's collapsing them, moving them when that's turned on and, for Reagents at the
+-- bank, Move all.
+function Menu.OpenBuiltinMenu(owner, group, window)
 	window = window or ns.Frame
 	MenuUtil.CreateContextMenu(owner, function(_, root)
-		root:CreateTitle(L.REAGENTS)
+		root:CreateTitle(L[BUILTIN_TITLES[group.kind]])
 		root:CreateButton(group.collapsed and L.EXPAND or L.COLLAPSE, function()
 			Rules.ToggleBuiltinCollapsed(window.GetDB(), group.key)
 			Changed()
 		end)
-		Menu.AddMoveAllEntry(root, group, window)
+		if ns.db.movableBuiltins then
+			local semicompact = ns.db[window.isBank and "bankLayout" or "layout"] == "semicompact"
+			if semicompact then
+				root:CreateButton(L.REARRANGE_UNLOCK, function() window.SetRearranging(true) end)
+			else
+				Menu.AddOrderEntries(root, ns.Order.PlaceKey(group.key), window)
+			end
+		end
+		if group.kind == "reagent" or group.kind == "bagreagent" then
+			Menu.AddMoveAllEntry(root, group, window)
+		end
 	end)
 end
 
@@ -379,6 +414,12 @@ function Menu.OpenMainMenu(owner)
 			return ns.db.showKeyring
 		end, function()
 			ns.db.showKeyring = not ns.db.showKeyring
+			Changed()
+		end)
+		root:CreateCheckbox(L.MOVABLE_BUILTINS, function()
+			return ns.db.movableBuiltins
+		end, function()
+			ns.db.movableBuiltins = not ns.db.movableBuiltins
 			Changed()
 		end)
 		local function IsLayout(name) return (ns.db.layout or "semicompact") == name end

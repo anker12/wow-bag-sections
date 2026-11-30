@@ -480,6 +480,23 @@ function Rules.ExportProfile(db)
 	end
 	-- Semi-compact row arrangement, by section name (nil while it's automatic).
 	profile.rows = ns.Rows.Export(db)
+	-- Where Reagents, Ammo and Keyring sit among the sections (see Order.lua), by name.
+	if db.order then
+		local names = {}
+		for _, section in ipairs(db.sections) do
+			names[section.id] = section.name
+		end
+		profile.order = {}
+		for _, key in ipairs(db.order) do
+			if key == Rules.REST then
+				table.insert(profile.order, { rest = true })
+			elseif ns.Order.IsBuiltin(key) then
+				table.insert(profile.order, { builtin = key })
+			elseif names[key] then
+				table.insert(profile.order, { name = names[key] })
+			end
+		end
+	end
 	return profile
 end
 
@@ -528,6 +545,19 @@ function Rules.ApplyProfile(db, profile)
 		end
 	end
 	Rules.Prune(db)
+	if profile.order then
+		local ids = {}
+		for _, section in ipairs(newList) do
+			ids[section.name:lower()] = section.id
+		end
+		db.order = {}
+		for _, entry in ipairs(profile.order) do
+			local key = entry.rest and Rules.REST or entry.builtin or (entry.name and ids[entry.name:lower()])
+			if key then
+				table.insert(db.order, key)
+			end
+		end
+	end
 	ns.Rows.Import(db, profile.rows)
 	return removed
 end

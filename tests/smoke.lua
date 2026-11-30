@@ -951,6 +951,55 @@ check(ns.Rows.Get(db, 3)[1][1] == "rest", "Rest moved to its own row at the top"
 ns.Frame.SetRearranging(false)
 check(not ns.Frame.IsRearranging(), "locked again")
 
+-- Move Reagents, Ammo and Keyring freely: off by default, so Reagents stays below Rest and
+-- out of the rows. On: dragged like a section, and moved from its menu in other layouts.
+local function Y(kind) return -HeaderForKind(kind)._point[5] end
+check(BagSectionsDB.movableBuiltins == false, "automatic groups are fixed by default")
+check(Y("reagent") > Y("rest"), "off: Reagents below Rest")
+ns.Frame.SetRearranging(true)
+Drag(HeaderForKind("reagent"), 10, Y("rest") - 5)
+check(ns.Rows.Get(db, 3)[1][1] == "rest", "off: Reagents can't be dragged")
+BagSectionsDB.movableBuiltins = true
+ns.RequestRefresh()
+check(Y("reagent") > Y("rest"), "on: still at the bottom until moved")
+Drag(HeaderForKind("reagent"), 10, Y("rest") - 5)
+check(ns.Rows.Get(db, 3)[1][1] == "reagent", "on: Reagents dragged to the top row")
+check(Y("reagent") < Y("rest"), "and drawn above Rest")
+check(ns.Order.IsBelow(db, "reagent") == false, "the order follows the rows")
+ns.Frame.SetRearranging(false)
+do
+	local hdr = HeaderForKind("reagent")
+	hdr._scripts.OnClick(hdr, "RightButton")
+	check(_G._menuEntries[ns.L.REARRANGE_UNLOCK], "semi-compact: Reagents menu offers rearranging")
+end
+for _, layoutName in ipairs({ "default", "compact" }) do
+	ns.Menu.SetLayout(layoutName)
+	check(ns.Frame.IsShown(), "on: draws in " .. layoutName)
+end
+ns.Menu.SetLayout("default")
+check(Y("reagent") < Y("rest"), "stacked: Reagents above Rest too")
+do
+	local hdr = HeaderForKind("reagent")
+	hdr._scripts.OnClick(hdr, "RightButton")
+	check(_G._menuEntries[ns.L.MOVE_DOWN] and _G._menuEntries[ns.L.MOVE_BELOW_REST], "stacked: Reagents menu has the move entries")
+	local semiA = HeaderFor("SemiA")
+	semiA._scripts.OnClick(semiA, "RightButton")
+	check(_G._menuEntries[ns.L.MOVE_UP], "stacked: sections keep theirs")
+end
+ns.Order.SetBelow(db, "reagent", true)
+ns.RequestRefresh()
+check(Y("reagent") > Y("rest"), "Move below Rest puts it back below")
+ns.Menu.SetLayout("compact")
+check(ns.Frame.IsShown(), "compact: draws with Reagents at the end again")
+ns.Order.SetBelow(db, "reagent", false)
+ns.Menu.SetLayout("semicompact")
+BagSectionsDB.movableBuiltins = false
+ns.RequestRefresh()
+for _, row in ipairs(ns.Rows.Get(db, 3)) do
+	for _, key in ipairs(row) do check(key ~= "reagent", "off again: Reagents leaves the rows") end
+end
+check(Y("reagent") > Y("rest"), "off again: Reagents back at the bottom")
+
 ns.Menu.OpenMainMenu(a)
 ns.Menu.SetLayout("default")
 check(HeaderFor("SemiA")._w == 406, "default layout: full width again")

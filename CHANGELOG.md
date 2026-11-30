@@ -5,6 +5,13 @@ section into CurseForge's changelog box when uploading.
 
 ## [Unreleased]
 
+### Added
+- New option "Move Reagents, Ammo and Keyring freely" (off by default; in the gear menu and
+  in Settings). When on, Reagents, Ammo and Keyring can be placed like your own sections
+  instead of always sitting at the bottom: right-click their name for Move up, Move down
+  and Move above/below Rest, or drag them in the semi-compact layout while rearranging.
+  They stay at the bottom until you move them, and profiles remember where they go.
+
 ## [1.7.0] - 2026-11-30
 
 ### Added

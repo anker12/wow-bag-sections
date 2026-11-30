@@ -54,9 +54,20 @@ local BUILTIN_COLORS = {
 
 -- Groups kept apart from your sections and Rest, at the bottom: the reagent bag (with any
 -- gathered reagents), quivers and ammo pouches, and the keyring.
+-- With "Move Reagents, Ammo and Keyring freely" on, they take part in the section order
+-- instead (see Order.lua).
 local BOTTOM_KINDS = { reagent = true, bagreagent = true, ammo = true, keyring = true }
 local function IsBottomGroup(group)
 	return BOTTOM_KINDS[group.kind] == true
+end
+
+local function BuiltinsMovable()
+	return ns.db.movableBuiltins == true
+end
+
+-- The key a group is placed by in the section order and semi-compact rows.
+local function PlaceKey(group)
+	return ns.Order.PlaceKey(group.key)
 end
 
 -- Blizzard's blue for "this item can go here".
@@ -222,6 +233,13 @@ local function NewWindow(cfg)
 	local frozen
 	local reflowUntil = 0
 	local lastSlots = {}
+	-- Keys of the groups drawn last (see PlaceKey), so moving one up or down in the menu
+	-- steps over ones that aren't showing.
+	local shownKeys = {}
+
+	function Frame.ShownKeys()
+		return shownKeys
+	end
 
 	-- Information about the item on the cursor, or nil. Used to show drop targets.
 	local cursorState
@@ -281,7 +299,8 @@ local function NewWindow(cfg)
 	end
 
 	local function CanDrag(group)
-		return group and (group.kind == "section" or group.kind == "rest")
+		return group ~= nil and (group.kind == "section" or group.kind == "rest"
+			or (IsBottomGroup(group) and BuiltinsMovable()))
 	end
 
 	local function GroupTitle(group)
@@ -431,8 +450,9 @@ local function NewWindow(cfg)
 				if mouseButton == "LeftButton" then
 					Rules.ToggleBuiltinCollapsed(cfg.GetDB(), group.key)
 					Frame.RequestRefresh()
-				elseif (group.kind == "reagent" or group.kind == "bagreagent") and not cfg.readOnly then
-					ns.Menu.OpenReagentMenu(self, group, Frame)
+				elseif IsBottomGroup(group) and not cfg.readOnly
+						and (BuiltinsMovable() or group.kind == "reagent" or group.kind == "bagreagent") then
+					ns.Menu.OpenBuiltinMenu(self, group, Frame)
 				end
 				return
 			end
@@ -458,7 +478,9 @@ local function NewWindow(cfg)
 				GameTooltip_SetTitle(GameTooltip, GroupTitle(self.group))
 			end
 			GameTooltip_AddNormalLine(GameTooltip, self.group.collapsed and L.HEADER_EXPAND or L.HEADER_COLLAPSE)
-			if self.group.kind == "section" and not cfg.readOnly then
+			local hasMenu = self.group.kind == "section"
+				or (IsBottomGroup(self.group) and (BuiltinsMovable() or self.group.kind ~= "ammo" and self.group.kind ~= "keyring"))
+			if hasMenu and not cfg.readOnly then
 				GameTooltip_AddNormalLine(GameTooltip, L.HEADER_MENU)
 			end
 			if Frame.IsRearranging() and CanDrag(self.group) then
@@ -648,9 +670,13 @@ local function NewWindow(cfg)
 		local rows = ns.Rows.Get(cfg.GetDB(), perRow)
 
 		local byKey, indexOf = {}, {}
+		local movable = BuiltinsMovable()
 		for index, group in ipairs(groups) do
-			byKey[group.key] = group
-			indexOf[group.key] = index
+			-- Reagents, Ammo and Keyring are only in the rows when they can be moved.
+			if movable or not IsBottomGroup(group) then
+				byKey[PlaceKey(group)] = group
+				indexOf[PlaceKey(group)] = index
+			end
 		end
 
 		local rowGap, columnGap = SemiRowGap(), SemiColumnGap()
@@ -730,9 +756,9 @@ local function NewWindow(cfg)
 				DrawRow(chunk, dataRow)
 			end
 		end
-		-- Reagents, Ammo and Keyring: full width at the bottom.
+		-- Reagents, Ammo and Keyring: full width at the bottom (unless they're in the rows).
 		for index, group in ipairs(groups) do
-			if IsBottomGroup(group) then
+			if IsBottomGroup(group) and not movable then
 				y = y + DrawGroup(index, group, 0, y, gridWidth, columns, gridWidth, used) + rowGap
 			end
 		end
@@ -816,8 +842,8 @@ local function NewWindow(cfg)
 		if not (Frame.IsRearranging() and CanDrag(group)) then
 			return
 		end
-		sectionDrag = { key = group.key }
-		dragGhost.Text:SetText(group.kind == "rest" and L.REST or group.name)
+		sectionDrag = { key = PlaceKey(group) }
+		dragGhost.Text:SetText(group.name or CompactTitle(group))
 		dragGhost:SetWidth((dragGhost.Text:GetStringWidth() or 60) + 16)
 		dragGhost:Show()
 		UpdateSectionDrag()
@@ -1048,11 +1074,23 @@ local function NewWindow(cfg)
 
 	local function RenderCompact(groups, columns, used)
 		local bagGroups, extra = {}, {}
-		for _, group in ipairs(groups) do
-			if IsBottomGroup(group) then
-				table.insert(extra, group)
-			else
-				table.insert(bagGroups, group)
+		if BuiltinsMovable() then
+			-- In the order they're in; any of Reagents, Ammo and Keyring still at the very
+			-- end keep their own grid below the divider.
+			local last = #groups
+			while last > 0 and IsBottomGroup(groups[last]) do
+				last = last - 1
+			end
+			for i, group in ipairs(groups) do
+				table.insert(i <= last and bagGroups or extra, group)
+			end
+		else
+			for _, group in ipairs(groups) do
+				if IsBottomGroup(group) then
+					table.insert(extra, group)
+				else
+					table.insert(bagGroups, group)
+				end
 			end
 		end
 		local counters = { labels = 0, lines = 0, placeholders = 0, overlays = 0 }
@@ -1591,11 +1629,17 @@ local function NewWindow(cfg)
 			local opts = cfg.BuildOptions()
 			-- Compact always shows empty sections, so dragging an item never moves anything.
 			opts.showEmpty = compact or ns.db.showEmptySections or (cursorState ~= nil and cursorState.source ~= "locked")
+			opts.movableBuiltins = BuiltinsMovable()
 			groups = ns.Layout.Build(cfg.GetDB(), slots, opts)
 			frozen = nil
 			if compact then
 				Freeze(groups, slots)
 			end
+		end
+
+		shownKeys = {}
+		for _, group in ipairs(groups) do
+			shownKeys[PlaceKey(group)] = true
 		end
 
 		local columns = Columns()

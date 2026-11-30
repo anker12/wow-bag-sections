@@ -17,6 +17,9 @@ ns.DEFAULTS = {
 	semiColumnSpacing = 12,
 	-- Semi-compact: sections sharing a row get widths to suit their item counts.
 	semiDynamicColumns = false,
+	-- Reagents, Ammo and Keyring can be moved among your sections like a section, instead of
+	-- always sitting at the bottom.
+	movableBuiltins = false,
 	scale = 1,
 	-- On by default so a newly created (still empty) section shows up straight away.
 	showEmptySections = true,

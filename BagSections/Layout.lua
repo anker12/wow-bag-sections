@@ -9,10 +9,12 @@ ns.Layout = Layout
 
 -- slots: array in physical order of
 --   { bag = n, slot = n, area = "bags" | "reagent" | "ammo" | "keyring", item = { itemID, guid, ... } | nil }
--- opts: { showEmpty = bool, hideKeyring = bool, bagReagents = bool }
+-- opts: { showEmpty = bool, hideKeyring = bool, bagReagents = bool, movableBuiltins = bool }
 -- Returns an array of groups:
 --   { key, kind = "section" | "rest" | "reagent" | "bagreagent" | "ammo" | "keyring", name, collapsed, color, below, slots = {...}, count, gathers }
--- Order: sections above Rest, Rest, sections below Rest, Reagents, Ammo, Keyring.
+-- Order: sections above Rest, Rest, sections below Rest, Reagents, Ammo, Keyring. With
+-- opts.movableBuiltins, the order saved for this db instead (Order.Keys), so Reagents, Ammo
+-- and Keyring can sit anywhere.
 -- Ammo is every quiver and ammo pouch, kept apart from the normal bags like the reagent bag.
 -- With opts.bagReagents, crafting reagents in normal bags that would be in Rest join the
 -- reagent bag's group instead (gathers = true): the reagent bag's items, then the bag
@@ -70,17 +72,8 @@ function Layout.Build(db, slots, opts)
 		end
 	end
 
-	local result = {}
-	local function AddSections(below)
-		for _, group in ipairs(groups) do
-			if group.below == below and (group.count > 0 or opts.showEmpty) then
-				table.insert(result, group)
-			end
-		end
-	end
-	AddSections(false)
-	table.insert(result, rest)
-	AddSections(true)
+	-- The automatic groups that show, by where they go (Order.BUILTINS).
+	local builtins = {}
 	if #reagent.slots > 0 then
 		if opts.bagReagents then
 			local merged, empty = {}, {}
@@ -96,17 +89,45 @@ function Layout.Build(db, slots, opts)
 			reagent.count = reagent.count + bagReagent.count
 			reagent.gathers = true
 		end
-		table.insert(result, reagent)
+		builtins.reagent = reagent
 	elseif #bagReagent.slots > 0 or (opts.bagReagents and opts.showEmpty) then
 		-- No reagent bag. Shown when empty too while sections are (e.g. while dragging), so a
 		-- reagent moved to Rest can be dragged back.
-		table.insert(result, bagReagent)
+		builtins.reagent = bagReagent
 	end
 	if #ammo.slots > 0 then
-		table.insert(result, ammo)
+		builtins.ammo = ammo
 	end
 	if #keyring.slots > 0 and not opts.hideKeyring then
-		table.insert(result, keyring)
+		builtins.keyring = keyring
+	end
+
+	local result = {}
+	if opts.movableBuiltins then
+		-- Everything in the saved order (see Order.lua).
+		for _, key in ipairs(ns.Order.Keys(db)) do
+			local group = key == Rules.REST and rest or sectionGroups[key] or builtins[key]
+			if group and (group.kind ~= "section" or group.count > 0 or opts.showEmpty) then
+				table.insert(result, group)
+			end
+		end
+		return result
+	end
+
+	local function AddSections(below)
+		for _, group in ipairs(groups) do
+			if group.below == below and (group.count > 0 or opts.showEmpty) then
+				table.insert(result, group)
+			end
+		end
+	end
+	AddSections(false)
+	table.insert(result, rest)
+	AddSections(true)
+	for _, key in ipairs(ns.Order.BUILTINS) do
+		if builtins[key] then
+			table.insert(result, builtins[key])
+		end
 	end
 	return result
 end

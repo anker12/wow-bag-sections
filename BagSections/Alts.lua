@@ -18,7 +18,7 @@ ns.Alts = Alts
 local saveQueued = false
 
 -- The parts of a section db that decide where items go and how they're shown.
-local SECTION_FIELDS = { "version", "sections", "rules", "collapsedBuiltin", "rows", "autoQuest", "autoReagent", "nextId" }
+local SECTION_FIELDS = { "version", "sections", "rules", "collapsedBuiltin", "rows", "order", "autoQuest", "autoReagent", "nextId" }
 
 function Alts.TrimSections(db)
 	if type(db) ~= "table" then

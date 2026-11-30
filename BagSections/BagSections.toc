@@ -9,6 +9,7 @@
 
 Locales\enUS.lua
 Rules.lua
+Order.lua
 Rows.lua
 Share.lua
 Layout.lua

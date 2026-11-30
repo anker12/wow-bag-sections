@@ -96,6 +96,7 @@ function Options.Init()
 	Settings.CreateCheckbox(category, gearSetting, L.OPT_GEAR_EXACT_DESC)
 	AddCheckbox("showEmptySections", L.SHOW_EMPTY, L.OPT_SHOW_EMPTY_DESC, ns.DEFAULTS.showEmptySections, Refresh)
 	AddCheckbox("showKeyring", L.SHOW_KEYRING, L.OPT_SHOW_KEYRING_DESC, ns.DEFAULTS.showKeyring, Refresh)
+	AddCheckbox("movableBuiltins", L.MOVABLE_BUILTINS, L.OPT_MOVABLE_BUILTINS_DESC, ns.DEFAULTS.movableBuiltins, Refresh)
 	AddCheckbox("sectionTooltips", L.OPT_SECTION_TOOLTIPS, L.OPT_SECTION_TOOLTIPS_DESC, ns.DEFAULTS.sectionTooltips)
 	AddCheckbox("tooltipCounts", L.OPT_TOOLTIP_COUNTS, L.OPT_TOOLTIP_COUNTS_DESC, ns.DEFAULTS.tooltipCounts)
 

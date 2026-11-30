@@ -4,6 +4,10 @@
 -- db.rows is a list of rows, each a list of keys (section ids, or "rest"). While db.rows is
 -- nil the arrangement is automatic (Rows.Auto); the first time the player moves something it
 -- is saved and from then on kept in step with the section list (Rows.Sync).
+--
+-- With the "Move Reagents, Ammo and Keyring freely" setting, rows also hold those groups'
+-- keys ("reagent", "ammo", "keyring"; see Order.lua), and the order they're read in is saved
+-- with Order.Apply. With it off they're taken out again and drawn at the bottom.
 
 local _, ns = ...
 
@@ -12,9 +16,30 @@ ns.Rows = Rows
 
 Rows.REST = "rest"
 
+local function Movable()
+	return ns.db ~= nil and ns.db.movableBuiltins == true
+end
+
 -- Sections above Rest in rows of perRow, Rest on its own row, then sections below Rest.
+-- Reagents, Ammo and Keyring (when movable) get a row of their own, like Rest.
 function Rows.Auto(db, perRow)
 	perRow = math.max(1, perRow or 3)
+	if Movable() then
+		local rows, current = {}, nil
+		for _, key in ipairs(ns.Order.Keys(db)) do
+			if key == Rows.REST or ns.Order.IsBuiltin(key) then
+				table.insert(rows, { key })
+				current = nil
+			else
+				if not current or #current >= perRow then
+					current = {}
+					table.insert(rows, current)
+				end
+				table.insert(current, key)
+			end
+		end
+		return rows
+	end
 	local rows, current = {}, nil
 	local function Add(key)
 		if not current or #current >= perRow then
@@ -59,6 +84,12 @@ function Rows.Sync(db)
 	for _, section in ipairs(db.sections) do
 		valid[section.id] = true
 	end
+	local movable = Movable()
+	if movable then
+		for _, key in ipairs(ns.Order.BUILTINS) do
+			valid[key] = true
+		end
+	end
 	local rows, seen = {}, {}
 	for _, row in ipairs(db.rows) do
 		local kept = {}
@@ -84,6 +115,25 @@ function Rows.Sync(db)
 			end
 		end
 	end
+	if movable then
+		-- Not placed yet (e.g. the setting was just turned on): a row of its own after the
+		-- row of whatever comes before it in the saved order.
+		local order = ns.Order.Keys(db)
+		for i, key in ipairs(order) do
+			if ns.Order.IsBuiltin(key) and not seen[key] then
+				seen[key] = true
+				local at = 1
+				for j = i - 1, 1, -1 do
+					local row = RowOf(rows, order[j])
+					if row then
+						at = row + 1
+						break
+					end
+				end
+				table.insert(rows, at, { key })
+			end
+		end
+	end
 	db.rows = rows
 end
 
@@ -99,6 +149,16 @@ end
 -- Makes the section list follow the rows' reading order, and marks sections after Rest as
 -- below it, so the other layouts show the same order.
 function Rows.ApplyOrder(db)
+	if Movable() then
+		local keys = {}
+		for _, row in ipairs(db.rows) do
+			for _, key in ipairs(row) do
+				table.insert(keys, key)
+			end
+		end
+		ns.Order.Apply(db, keys)
+		return
+	end
 	local byId = {}
 	for _, section in ipairs(db.sections) do
 		byId[section.id] = section
@@ -197,7 +257,13 @@ function Rows.Export(db)
 	for _, row in ipairs(db.rows) do
 		local named = {}
 		for _, key in ipairs(row) do
-			table.insert(named, key == Rows.REST and { rest = true } or { name = names[key] })
+			if key == Rows.REST then
+				table.insert(named, { rest = true })
+			elseif ns.Order.IsBuiltin(key) then
+				table.insert(named, { builtin = key })
+			else
+				table.insert(named, { name = names[key] })
+			end
 		end
 		table.insert(rows, named)
 	end
@@ -217,7 +283,7 @@ function Rows.Import(db, saved)
 	for _, row in ipairs(saved) do
 		local keys = {}
 		for _, entry in ipairs(row) do
-			local key = entry.rest and Rows.REST or (entry.name and ids[entry.name:lower()])
+			local key = entry.rest and Rows.REST or entry.builtin or (entry.name and ids[entry.name:lower()])
 			if key then
 				table.insert(keys, key)
 			end

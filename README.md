@@ -80,6 +80,17 @@ bottom, after Reagents, the same way the reagent bag does. Its slots are never m
 your sections or Rest, and they aren't counted as free bag space in the footer, since they
 only take arrows or bullets. Items in it can't be added to a section.
 
+### Move Reagents, Ammo and Keyring freely
+
+Reagents, Ammo and Keyring sit at the bottom of the bags. Turn on **Move Reagents, Ammo and
+Keyring freely** (gear menu or Settings; off by default) to place them like your own
+sections: right-click their name for *Move up*, *Move down* and *Move above/below Rest*, or
+drag them in the semi-compact layout while rearranging. They stay at the bottom until you
+move them. In the compact layout, any still at the very end keep their own grid below the
+divider. Turning the option off puts them back at the bottom, and turning it on again
+brings them back where you had them (in semi-compact, on a row of their own at that spot). Quest Items (and the bank's Reagents) are normal sections
+already, so they move either way.
+
 ### Profiles
 
 Settings → Profiles... (or the gear menu → Profiles) has *Save sections as profile...*,
