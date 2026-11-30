@@ -63,6 +63,28 @@ local function Checksum(s)
 end
 
 function Share.Encode(name, profile)
+	-- Rows don't carry Reagents, Ammo or Keyring: older versions turn down codes whose
+	-- rows have anything but sections and Rest. Where they go travels in `order` instead,
+	-- which those versions skip, and Rows.Sync puts them back in place from it.
+	if profile.rows then
+		local copy = {}
+		for key, value in pairs(profile) do
+			copy[key] = value
+		end
+		copy.rows = {}
+		for _, row in ipairs(profile.rows) do
+			local kept = {}
+			for _, entry in ipairs(row) do
+				if not entry.builtin then
+					table.insert(kept, entry)
+				end
+			end
+			if #kept > 0 then
+				table.insert(copy.rows, kept)
+			end
+		end
+		profile = copy
+	end
 	local out = {}
 	Serialize({ name = name, profile = profile }, out)
 	local body = table.concat(out)
@@ -187,6 +209,27 @@ local function CleanProfile(profile)
 				end
 			end
 			table.insert(clean.rows, cleanRow)
+		end
+	end
+	-- Where Reagents, Ammo and Keyring sit among the sections.
+	if profile.order ~= nil then
+		if type(profile.order) ~= "table" then
+			return nil
+		end
+		clean.order = {}
+		for _, entry in ipairs(profile.order) do
+			if type(entry) ~= "table" then
+				return nil
+			end
+			if entry.rest == true then
+				table.insert(clean.order, { rest = true })
+			elseif ns.Order.IsBuiltin(entry.builtin) then
+				table.insert(clean.order, { builtin = entry.builtin })
+			elseif ValidName(entry.name) then
+				table.insert(clean.order, { name = entry.name })
+			else
+				return nil
+			end
 		end
 	end
 	return clean

@@ -2,7 +2,7 @@
 -- Run from the repo root: lua tests/run.lua
 
 local ns = {}
-for _, file in ipairs({ "BagSections/Rules.lua", "BagSections/Rows.lua", "BagSections/Share.lua", "BagSections/Layout.lua", "BagSections/Bank.lua", "BagSections/Alts.lua", "BagSections/Tooltip.lua" }) do
+for _, file in ipairs({ "BagSections/Rules.lua", "BagSections/Order.lua", "BagSections/Rows.lua", "BagSections/Share.lua", "BagSections/Layout.lua", "BagSections/Bank.lua", "BagSections/Alts.lua", "BagSections/Tooltip.lua" }) do
 	assert(loadfile(file))("BagSections", ns)
 end
 local Rules, Layout, Rows = ns.Rules, ns.Layout, ns.Rows
@@ -621,6 +621,158 @@ test("rows: saved in profiles by name", function()
 	Rules.ApplyProfile(db, auto)
 	eq(db.rows, nil, "loading a profile without rows goes back to automatic")
 end)
+
+-- "Move Reagents, Ammo and Keyring freely" (Order.lua).
+local Order = ns.Order
+
+local function WithMovable(fn)
+	return function()
+		ns.db = { movableBuiltins = true }
+		local ok, err = pcall(fn)
+		ns.db = nil
+		if not ok then error(err, 0) end
+	end
+end
+
+local function OrderString(db)
+	local names = {}
+	for _, section in ipairs(db.sections) do names[section.id] = section.name end
+	local keys = {}
+	for _, key in ipairs(Order.Keys(db)) do table.insert(keys, names[key] or key) end
+	return table.concat(keys, ",")
+end
+
+local function Kinds(groups)
+	local kinds = {}
+	for _, group in ipairs(groups) do table.insert(kinds, group.kind == "section" and group.name or group.kind) end
+	return table.concat(kinds, ",")
+end
+
+local BUILTIN_SLOTS = Slots({
+	{ item = POTION },
+	{},
+	{ bag = 2, area = "ammo" },
+	{ bag = 5, area = "reagent" },
+	{ bag = -1, area = "keyring" },
+})
+
+test("order: automatic groups start at the bottom, as with the setting off", function()
+	local db = SectionsDB({ "A", "B" }, 2)
+	eq(OrderString(db), "A,rest,B,reagent,ammo,keyring")
+	local off = Layout.Build(db, BUILTIN_SLOTS, { showEmpty = true })
+	local on = Layout.Build(db, BUILTIN_SLOTS, { showEmpty = true, movableBuiltins = true })
+	eq(Kinds(on), Kinds(off))
+	eq(Kinds(on), "A,rest,B,reagent,ammo,keyring")
+end)
+
+test("order: move up and down, stepping over groups that aren't showing", function()
+	local db = SectionsDB({ "A", "B" })
+	-- A,B,rest,reagent,ammo,keyring: Reagents up past Rest isn't a move, it changes side.
+	eq(Order.Move(db, "reagent", -1), false, "Rest stops a move")
+	eq(Order.SetBelow(db, "reagent", false), true)
+	eq(OrderString(db), "A,B,reagent,rest,ammo,keyring")
+	eq(Order.Move(db, "reagent", -1), true)
+	eq(OrderString(db), "A,reagent,B,rest,ammo,keyring")
+	-- B is empty and hidden: Reagents moves down past it straight to Rest... which stops it.
+	eq(Order.Move(db, "reagent", 1, { [Id(db, "A")] = true, reagent = true, rest = true }), false)
+	-- Keyring hidden: moving Ammo down does nothing; moving Keyring's neighbours skips it.
+	eq(Order.Move(db, "ammo", 1, { ammo = true, rest = true }), false)
+	eq(Order.Move(db, "keyring", -1), true)
+	eq(OrderString(db), "A,reagent,B,rest,keyring,ammo")
+	eq(db.sections[1].name, "A")
+	eq(db.sections[2].name, "B")
+	eq(db.sections[2].below, false)
+end)
+
+test("order: sections can move past the automatic groups and across Rest", function()
+	local db = SectionsDB({ "A", "B" })
+	Order.SetBelow(db, Id(db, "B"), true)
+	eq(OrderString(db), "A,rest,B,reagent,ammo,keyring")
+	eq(db.sections[2].below, true)
+	Order.Move(db, Id(db, "B"), 1)
+	eq(OrderString(db), "A,rest,reagent,B,ammo,keyring")
+	Order.SetBelow(db, Id(db, "B"), false)
+	eq(OrderString(db), "A,B,rest,reagent,ammo,keyring", "just above Rest")
+	eq(Order.IsBelow(db, "reagent"), true)
+	eq(Order.IsBelow(db, Id(db, "B")), false)
+end)
+
+test("order: automatic groups keep their place when sections change elsewhere", function()
+	local db = SectionsDB({ "A", "B", "C" })
+	Order.SetBelow(db, "keyring", false) -- A,B,C,keyring,rest,reagent,ammo
+	Order.Move(db, "keyring", -1)
+	Order.Move(db, "keyring", -1) -- A,keyring,B,C,rest,...
+	eq(OrderString(db), "A,keyring,B,C,rest,reagent,ammo")
+	-- Old-style section moves, new and deleted sections: Keyring stays in front of B.
+	Rules.MoveSection(db, Id(db, "C"), -1)
+	Rules.CreateSection(db, "Below", true)
+	Rules.CreateSection(db, "Above", false)
+	eq(OrderString(db), "A,C,keyring,B,Above,rest,Below,reagent,ammo", "new sections below Rest still go above groups at the end")
+	Rules.DeleteSection(db, Id(db, "B"))
+	eq(OrderString(db), "A,C,keyring,Above,rest,Below,reagent,ammo", "then in front of what followed B")
+end)
+
+test("order: layout follows it, bag reagents without a reagent bag included", function()
+	local db = SectionsDB({ "A" })
+	Order.SetBelow(db, "reagent", false)
+	Order.Move(db, "reagent", -1) -- reagent,A,rest,ammo,keyring
+	Order.SetBelow(db, "ammo", false) -- reagent,A,ammo,rest,keyring
+	local groups = Layout.Build(db, BUILTIN_SLOTS, { showEmpty = true, movableBuiltins = true, hideKeyring = true })
+	eq(Kinds(groups), "reagent,A,ammo,rest")
+	local noBag = Slots({ { item = { itemID = 300, guid = "Item-1-0-ORE", isReagent = true } }, {} })
+	groups = Layout.Build(db, noBag, { bagReagents = true, movableBuiltins = true })
+	eq(Kinds(groups), "bagreagent,rest", "gathered reagents take the reagent bag's place")
+	eq(Order.PlaceKey(groups[1].key), "reagent")
+end)
+
+test("rows: automatic groups join the rows when movable, each on its own row", WithMovable(function()
+	local db = SectionsDB({ "A", "B", "C", "D" }, 4)
+	eq(RowsString(Rows.Get(db, 3), db), "A,B,C | Rest | D | reagent | ammo | keyring")
+	-- Drag Reagents up beside A: the order follows, and Reagents is now above Rest.
+	eq(Rows.Move(db, "reagent", { row = 1, before = Id(db, "B") }, 3, 8), true)
+	eq(RowsString(db.rows, db), "A,reagent,B,C | Rest | D | ammo | keyring")
+	eq(OrderString(db), "A,reagent,B,C,rest,D,ammo,keyring")
+	eq(Order.IsBelow(db, "reagent"), false)
+end))
+
+test("rows: turning movable off and on again keeps sections and re-places the groups", function()
+	local db = SectionsDB({ "A", "B" })
+	ns.db = { movableBuiltins = true }
+	Rows.Move(db, "rest", { newRow = 1 }, 3, 8) -- Rest | A,B | reagent | ammo | keyring
+	Rows.Move(db, "ammo", { row = 2 }, 3, 8)
+	eq(RowsString(db.rows, db), "Rest | A,B,ammo | reagent | keyring")
+	ns.db = { movableBuiltins = false }
+	eq(RowsString(Rows.Get(db, 3), db), "Rest | A,B", "off: only sections and Rest")
+	ns.db = { movableBuiltins = true }
+	eq(RowsString(Rows.Get(db, 3), db), "Rest | A,B | ammo | reagent | keyring", "on: back after what came before them")
+	ns.db = nil
+end)
+
+test("order: saved in profiles and share codes", WithMovable(function()
+	local source = SectionsDB({ "Gear", "Food" })
+	Rows.Move(source, "keyring", { row = 1, before = Id(source, "Food") }, 3, 8)
+	eq(OrderString(source), "Gear,keyring,Food,rest,reagent,ammo")
+	local profile = Rules.ExportProfile(source)
+
+	local db = SectionsDB({ "Food" })
+	Rules.ApplyProfile(db, profile)
+	eq(OrderString(db), "Gear,keyring,Food,rest,reagent,ammo")
+	eq(RowsString(db.rows, db), "Gear,keyring,Food | Rest | reagent | ammo")
+
+	-- Share codes leave them out of rows (older versions turn those down) but keep the order.
+	local name, shared = ns.Share.Decode(ns.Share.Encode("P", profile))
+	eq(name, "P")
+	local entries = {}
+	for _, row in ipairs(shared.rows) do
+		for _, entry in ipairs(row) do table.insert(entries, entry.rest and "Rest" or entry.name or entry.builtin) end
+		table.insert(entries, "|")
+	end
+	eq(table.concat(entries, ","), "Gear,Food,|,Rest,|")
+	local fresh = SectionsDB({})
+	Rules.ApplyProfile(fresh, shared)
+	eq(OrderString(fresh), "Gear,keyring,Food,rest,reagent,ammo")
+	eq(RowsString(Rows.Get(fresh, 3), fresh), "Gear,Food | keyring | Rest | reagent | ammo")
+end))
 
 local Share = ns.Share
 

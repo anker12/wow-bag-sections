@@ -162,3 +162,8 @@ mention BagSections.
 | T154 | Hold Shift while hovering the gold, then let go | With Shift: one line per character (you first, then the most gold first) in class colour, then the Total, and no hint. Letting go goes back to the Total and hint. |
 | T155 | Forget the alt (or Forget all other characters), then hover the gold | Only your own gold is left in the Total. |
 | T156 | Without Shift, hover an item one of your other characters has, then one only you have | The first ends with a green "<Hold Shift for other characters>" line; the second has none. Holding Shift replaces the hint with the counts. With Item counts on Shift off, no hint. |
+| T157 | Gear menu, turn on "Move Reagents, Ammo and Keyring freely" | Nothing moves: Reagents, Ammo and Keyring are still at the bottom. |
+| T158 | Stacked: right-click the Reagents header, Move above Rest, then Move up | Reagents is drawn above Rest, then above the section before it. Sections' own Move up/down step over Reagents too. |
+| T159 | Semi-compact: Rearrange sections, drag the Ammo name onto a row of sections | Ammo sits in that row beside them. `/reload` keeps it there. |
+| T160 | Compact: with Reagents moved above Rest | Reagents flows in the main grid in its place; Ammo and Keyring (if still last) stay below the divider. |
+| T161 | Turn the option off, then on again | Off: all three back at the bottom, full width. On: back where you had them (in semi-compact, on a row of their own at that spot). |
