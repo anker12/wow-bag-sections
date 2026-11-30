@@ -1473,8 +1473,16 @@ local lines = {}
 _G.GameTooltip.AddLine = function(_, text) table.insert(lines, text) end
 _G.GameTooltip.AddDoubleLine = function(_, left, right) table.insert(lines, left .. "=" .. right) end
 _G.GameTooltip.GetOwner = function() return nil end
+local hints = {}
+local realHint = _G.GameTooltip_AddInstructionLine
+_G.GameTooltip_AddInstructionLine = function(_, text) table.insert(hints, text) end
 _G._tooltipPostCall(GameTooltip, { id = 200 })
 check(#lines == 0, "no counts without Shift")
+check(hints[1] == "<Hold Shift for other characters>", "but a hint, since Toby has some: " .. tostring(hints[1]))
+hints = {}
+_G._tooltipPostCall(GameTooltip, { id = 99999 })
+check(#hints == 0, "no hint when no other character has the item")
+_G.GameTooltip_AddInstructionLine = realHint
 _G._shiftDown = true
 _G._tooltipPostCall(GameTooltip, { id = 200 })
 check(lines[2] and lines[2]:find("^.-Alt.-=None$"), "you first, with none: " .. tostring(lines[2]))

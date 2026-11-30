@@ -161,3 +161,4 @@ mention BagSections.
 | T153 | Log in to an alt on the same ruleset, then back to your main, and hover the gold | The Total is both characters' gold added up, with a green "<Hold Shift for details>" line below. Characters on other rulesets aren't counted. |
 | T154 | Hold Shift while hovering the gold, then let go | With Shift: one line per character (you first, then the most gold first) in class colour, then the Total, and no hint. Letting go goes back to the Total and hint. |
 | T155 | Forget the alt (or Forget all other characters), then hover the gold | Only your own gold is left in the Total. |
+| T156 | Without Shift, hover an item one of your other characters has, then one only you have | The first ends with a green "<Hold Shift for other characters>" line; the second has none. Holding Shift replaces the hint with the counts. With Item counts on Shift off, no hint. |

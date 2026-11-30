@@ -2,7 +2,8 @@
 --   * the section a bag item is in;
 --   * while Shift is held, how many of that item each character has in their bags and
 --     bank, from the copies Alts.lua saves. Works for any item tooltip, including the
---     reagents and results in profession windows.
+--     reagents and results in profession windows. Without Shift, a hint to hold it shows
+--     when another character has some.
 -- And the tooltip of the gold at the bottom of the bags: the total gold of your characters
 -- on this ruleset, and each character's gold while Shift is held.
 
@@ -116,6 +117,12 @@ local function OnItemTooltip(tooltip, data)
 	lastItemID = ItemIDFrom(tooltip, data)
 	if IsShiftKeyDown() then
 		AddCounts(tooltip, lastItemID)
+	elseif ns.db and ns.db.tooltipCounts and lastItemID then
+		-- Without Shift, a hint when another character has some, so the counts are found.
+		local counts = Tooltip.Counts(ns.db.characters, ns.Alts.PlayerKey(), lastItemID)
+		if #counts > 1 then
+			GameTooltip_AddInstructionLine(tooltip, L.COUNT_SHIFT_HINT)
+		end
 	end
 end
 
